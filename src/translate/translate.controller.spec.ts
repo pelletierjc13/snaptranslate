@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TranslateController } from './translate.controller';
+import { TranslateService } from './translate.service';
 
 describe('TranslateController', () => {
   let controller: TranslateController;
@@ -7,6 +8,12 @@ describe('TranslateController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [TranslateController],
+      providers: [
+        {
+          provide: TranslateService,
+          useValue: { translateImage: jest.fn() },
+        },
+      ],
     }).compile();
 
     controller = module.get<TranslateController>(TranslateController);

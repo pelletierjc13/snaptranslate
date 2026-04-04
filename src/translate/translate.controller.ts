@@ -4,17 +4,37 @@ import {
   Post,
   UploadedFile,
   UseInterceptors,
+  UseFilters,
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { MulterExceptionFilter } from './multer-exception.filter';
 import { TranslateService } from './translate.service';
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 @Controller('translate')
 export class TranslateController {
   constructor(private readonly translateService: TranslateService) {}
 
   @Post('image')
-  @UseInterceptors(FileInterceptor('image'))
+  @UseFilters(MulterExceptionFilter)
+  @UseInterceptors(
+    FileInterceptor('image', {
+      limits: { fileSize: MAX_IMAGE_BYTES },
+      fileFilter: (_req, file, cb) => {
+        if (!/^image\/(jpeg|png|gif|webp)$/i.test(file.mimetype)) {
+          return cb(
+            new BadRequestException(
+              'Type de fichier non autorisé. Utilisez JPEG, PNG, GIF ou WebP.',
+            ),
+            false,
+          );
+        }
+        cb(null, true);
+      },
+    }),
+  )
   async translateImage(
     @UploadedFile() file: Express.Multer.File,
     @Body('targetLanguage') targetLanguage: string,

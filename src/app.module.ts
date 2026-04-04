@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { HealthController } from './health.controller';
 import { TranslateModule } from './translate/translate.module';
 
 @Module({
@@ -9,5 +10,6 @@ import { TranslateModule } from './translate/translate.module';
     }),
     TranslateModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}
