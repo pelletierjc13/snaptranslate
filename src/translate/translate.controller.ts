@@ -1,6 +1,11 @@
+/**
+ * Accepts multipart field `image` and `targetLanguage`; validates type/size via Multer.
+ */
 import {
   Body,
   Controller,
+  HttpCode,
+  HttpStatus,
   Post,
   UploadedFile,
   UseInterceptors,
@@ -35,6 +40,7 @@ export class TranslateController {
       },
     }),
   )
+  @HttpCode(HttpStatus.OK)
   async translateImage(
     @UploadedFile() file: Express.Multer.File,
     @Body('targetLanguage') targetLanguage: string,

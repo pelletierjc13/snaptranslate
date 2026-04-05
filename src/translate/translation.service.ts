@@ -1,3 +1,4 @@
+/** Calls Azure Translator REST API v3 (single-segment translate, auto-detect source). */
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import axios from 'axios';

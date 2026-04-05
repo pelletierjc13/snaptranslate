@@ -1,3 +1,4 @@
+/** Maps Multer errors (e.g. file too large) to French 400 JSON responses. */
 import { ArgumentsHost, Catch, ExceptionFilter } from '@nestjs/common';
 import { Response } from 'express';
 import { MulterError } from 'multer';

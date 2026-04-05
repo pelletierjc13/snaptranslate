@@ -1,3 +1,4 @@
+/** Lightweight routes: API discovery (GET /) and liveness (GET /health). */
 import { Controller, Get } from '@nestjs/common';
 
 @Controller()

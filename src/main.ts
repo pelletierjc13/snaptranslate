@@ -1,3 +1,7 @@
+/**
+ * SnapTranslate API entry: loads env via ConfigModule, enables CORS for the Vite
+ * dev server (or values in CORS_ORIGIN), listens on PORT or 3000.
+ */
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';

@@ -1,3 +1,4 @@
+/** Client helpers for POST /translate/image and NestJS error JSON shapes. */
 export interface TranslateImageResponse {
   extractedText: string
   translatedText: string
@@ -24,7 +25,10 @@ interface NestErrorBody {
 export function formatNestErrorMessage(body: unknown, fallback: string): string {
   if (!body || typeof body !== 'object') return fallback
   const msg = (body as NestErrorBody).message
-  if (typeof msg === 'string' && msg.trim()) return msg
+  if (typeof msg === 'string') {
+    const trimmed = msg.trim()
+    if (trimmed) return trimmed
+  }
   if (Array.isArray(msg) && msg.length > 0) {
     return msg.filter((m) => typeof m === 'string').join(' ')
   }

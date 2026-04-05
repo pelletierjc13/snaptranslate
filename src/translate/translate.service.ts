@@ -1,3 +1,4 @@
+/** Runs OCR on the uploaded image buffer, then Azure Translator (auto-detect → target). */
 import { Injectable } from '@nestjs/common';
 import { OcrService } from './ocr.service';
 import { TranslationService } from './translation.service';
