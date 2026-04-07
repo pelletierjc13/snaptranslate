@@ -2,9 +2,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
-  server: {
+  base: '/snaptranslate/',
+
+  server: mode === 'development' ? {
     proxy: {
       '/translate': {
         target: 'http://localhost:3000',
@@ -15,5 +17,5 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
-  },
-})
+  } : undefined,
+}))
