@@ -1,98 +1,112 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# SnapTranslate
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Service **SnapTranslate** : extraction de texte depuis une image (OCR avec **Tesseract.js**), puis traduction avec **Azure Translator** (détection automatique de la langue source vers une langue cible). L’API est en **NestJS** ; une interface **React (Vite)** se trouve dans le dossier `frontend/`.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Les messages visibles par l’utilisateur (API et UI) sont en **français**.
 
-## Description
+## Prérequis
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- **Node.js** (LTS recommandé)
+- Compte **Azure Cognitive Services** — clé et région **Translator**
+- Fichier **`.env`** à la racine du backend (voir [`env_ex`](./env_ex))
 
-## Project setup
+## Installation
+
+À la racine du dépôt (API) :
 
 ```bash
-$ npm install
+npm install
 ```
 
-## Compile and run the project
+Interface web :
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+cd frontend
+npm install
 ```
 
-## Run tests
+## Configuration
+
+1. Copiez `env_ex` vers `.env` à la racine du backend.
+2. Renseignez au minimum :
+   - `AZURE_TRANSLATOR_KEY`
+   - `AZURE_TRANSLATOR_REGION`
+   - (optionnel) `AZURE_TRANSLATOR_ENDPOINT` — par défaut l’endpoint public Microsoft
+   - (optionnel) `CORS_ORIGIN` — origines autorisées, séparées par des virgules ; par défaut `http://localhost:5173` ; `*` pour tout autoriser
+3. Pour le frontend, copiez `frontend/.env.example` vers `frontend/.env` si besoin :
+   - `VITE_API_BASE_URL` — URL de l’API (ex. `http://localhost:3000`). Vide en dev : le proxy Vite envoie `/translate` et `/health` vers le port 3000.
+
+## Lancer le projet
+
+**Terminal 1 — API**
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run start:dev
 ```
 
-## Deployment
+L’API écoute sur **`http://localhost:3000`** (ou la variable `PORT`).
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+**Terminal 2 — Interface**
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+cd frontend
+npm run dev
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Ouvrez **`http://localhost:5173`**.
 
-## Resources
+## Résultat attendu
 
-Check out a few resources that may come in handy when working with NestJS:
+| Action | Résultat |
+|--------|----------|
+| `GET http://localhost:3000/` | JSON décrivant l’API et les chemins utiles |
+| `GET http://localhost:3000/health` | `{ "status": "ok" }` |
+| `POST http://localhost:3000/translate/image` | Corps **multipart** : champ fichier **`image`** (JPEG, PNG, GIF, WebP, max 10 Mo) et **`targetLanguage`** (code Azure, ex. `fr`, `en`) |
+| Réponse 200 | `extractedText`, `translatedText`, `detectedLanguage`, `detectionConfidence`, `targetLanguage` |
+| UI | Choix d’image + langue cible → affichage du texte extrait, de la traduction et des métadonnées |
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+Sans texte détectable sur l’image, l’API renvoie des chaînes vides et `detectedLanguage: "unknown"` sans appeler Azure pour la traduction.
 
-## Support
+**Note OCR :** le modèle Tesseract chargé est l’**anglais** (`eng`) ; le texte dans d’autres écritures peut être mal reconnu.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## Tests
 
-## Stay in touch
+```bash
+# Unités + e2e backend, puis tests frontend (Vitest)
+npm run test:all
+```
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Ou séparément :
 
-## License
+```bash
+npm test                 # Jest (src/**/*.spec.ts)
+npm run test:e2e         # Supertest (test/app.e2e-spec.ts)
+cd frontend && npm test  # Vitest (src/**/*.test.ts)
+```
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Couverture backend : `npm run test:cov`.
+
+## Build production
+
+```bash
+npm run build
+node dist/main
+```
+
+```bash
+cd frontend
+npm run build
+npm run preview   # sert le build localement
+```
+
+## Structure utile
+
+- `src/main.ts` — bootstrap, CORS
+- `src/health.controller.ts` — `GET /`, `GET /health`
+- `src/translate/` — `POST /translate/image`, OCR, Azure
+- `frontend/src/` — application React
+- `test/app.e2e-spec.ts` — tests HTTP d’intégration (OCR/Azure mockés pour `/translate/image`)
+
+## Licence
+
+`UNLICENSED` (voir `package.json`).

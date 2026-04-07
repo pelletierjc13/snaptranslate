@@ -1,3 +1,4 @@
+/** Image → text via Tesseract (English model); trim output before translation. */
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { createWorker } from 'tesseract.js';
 
