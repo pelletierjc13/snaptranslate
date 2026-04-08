@@ -1,112 +1,252 @@
 # SnapTranslate
 
-Service **SnapTranslate** : extraction de texte depuis une image (OCR avec **Tesseract.js**), puis traduction avec **Azure Translator** (détection automatique de la langue source vers une langue cible). L’API est en **NestJS** ; une interface **React (Vite)** se trouve dans le dossier `frontend/`.
+**SnapTranslate** est une application full-stack permettant d’extraire du texte depuis une image (**OCR**) puis de le traduire automatiquement dans une langue cible.
 
-Les messages visibles par l’utilisateur (API et UI) sont en **français**.
+* 🔍 OCR via **Azure AI Vision (Computer Vision)**
+* 🌍 Traduction via **Azure Translator**
+* ⚙️ Backend en **NestJS**
+* 🎨 Frontend en **React (Vite)**
 
-## Prérequis
+---
 
-- **Node.js** (LTS recommandé)
-- Compte **Azure Cognitive Services** — clé et région **Translator**
-- Fichier **`.env`** à la racine du backend (voir [`env_ex`](./env_ex))
+## 🚀 Fonctionnalités
 
-## Installation
+* Extraction de texte depuis images (JPEG, PNG, GIF, WebP)
+* Support **multilingue automatique** (aucune langue à préciser)
+* Traduction automatique vers une langue cible
+* Détection automatique de la langue source
+* API REST + interface web
 
-À la racine du dépôt (API) :
+---
+
+## 🧠 Architecture
+
+```text
+Image → Azure OCR (Vision) → Texte → Azure Translator → Texte traduit
+```
+
+---
+
+## 📦 Prérequis
+
+* Node.js (LTS recommandé)
+* Compte Azure (Azure for Students recommandé)
+* Deux ressources Azure :
+
+  * **Azure AI Vision (Computer Vision)** → OCR
+  * **Azure Translator** → traduction
+
+---
+
+## ⚙️ Installation
+
+### Backend
 
 ```bash
 npm install
 ```
 
-Interface web :
+### Frontend
 
 ```bash
 cd frontend
 npm install
 ```
 
-## Configuration
+---
 
-1. Copiez `env_ex` vers `.env` à la racine du backend.
-2. Renseignez au minimum :
-   - `AZURE_TRANSLATOR_KEY`
-   - `AZURE_TRANSLATOR_REGION`
-   - (optionnel) `AZURE_TRANSLATOR_ENDPOINT` — par défaut l’endpoint public Microsoft
-   - (optionnel) `CORS_ORIGIN` — origines autorisées, séparées par des virgules ; par défaut `http://localhost:5173` ; `*` pour tout autoriser
-3. Pour le frontend, copiez `frontend/.env.example` vers `frontend/.env` si besoin :
-   - `VITE_API_BASE_URL` — URL de l’API (ex. `http://localhost:3000`). Vide en dev : le proxy Vite envoie `/translate` et `/health` vers le port 3000.
+## 🔧 Configuration
 
-## Lancer le projet
+### 1. Backend (.env)
 
-**Terminal 1 — API**
+Créer un fichier `.env` à la racine :
+
+```env
+# Azure OCR (Computer Vision)
+AZURE_VISION_KEY=your_key
+AZURE_VISION_ENDPOINT=https://your-resource.cognitiveservices.azure.com
+
+# Azure Translator
+AZURE_TRANSLATOR_KEY=your_key
+AZURE_TRANSLATOR_REGION=eastus
+AZURE_TRANSLATOR_ENDPOINT=https://api.cognitive.microsofttranslator.com
+
+# CORS
+CORS_ORIGIN=http://localhost:5173
+```
+
+---
+
+### 2. Frontend
+
+Créer :
+
+```bash
+frontend/.env
+```
+
+Puis :
+
+```env
+VITE_API_BASE_URL=http://localhost:3000
+```
+
+En production :
+
+```env
+VITE_API_BASE_URL=https://your-backend.azurewebsites.net
+```
+
+---
+
+## ▶️ Lancer le projet
+
+### Backend
 
 ```bash
 npm run start:dev
 ```
 
-L’API écoute sur **`http://localhost:3000`** (ou la variable `PORT`).
+Disponible sur :
 
-**Terminal 2 — Interface**
+```
+http://localhost:3000
+```
+
+---
+
+### Frontend
 
 ```bash
 cd frontend
 npm run dev
 ```
 
-Ouvrez **`http://localhost:5173`**.
+```
+http://localhost:5173
+```
 
-## Résultat attendu
+---
 
-| Action | Résultat |
-|--------|----------|
-| `GET http://localhost:3000/` | JSON décrivant l’API et les chemins utiles |
-| `GET http://localhost:3000/health` | `{ "status": "ok" }` |
-| `POST http://localhost:3000/translate/image` | Corps **multipart** : champ fichier **`image`** (JPEG, PNG, GIF, WebP, max 10 Mo) et **`targetLanguage`** (code Azure, ex. `fr`, `en`) |
-| Réponse 200 | `extractedText`, `translatedText`, `detectedLanguage`, `detectionConfidence`, `targetLanguage` |
-| UI | Choix d’image + langue cible → affichage du texte extrait, de la traduction et des métadonnées |
+## 📡 API
 
-Sans texte détectable sur l’image, l’API renvoie des chaînes vides et `detectedLanguage: "unknown"` sans appeler Azure pour la traduction.
+### Health check
 
-**Note OCR :** le modèle Tesseract chargé est l’**anglais** (`eng`) ; le texte dans d’autres écritures peut être mal reconnu.
+```http
+GET /health
+```
 
-## Tests
+Réponse :
+
+```json
+{ "status": "ok" }
+```
+
+---
+
+### Traduction d’image
+
+```http
+POST /translate/image
+```
+
+#### Form-data
+
+| Champ          | Type   | Description                        |
+| -------------- | ------ | ---------------------------------- |
+| image          | file   | Image (max 10MB)                   |
+| targetLanguage | string | Code langue (ex: `fr`, `en`, `es`) |
+
+---
+
+### Réponse
+
+```json
+{
+  "extractedText": "...",
+  "translatedText": "...",
+  "detectedLanguage": "en",
+  "detectionConfidence": 0.98,
+  "targetLanguage": "fr"
+}
+```
+
+---
+
+## 🧪 Tests
 
 ```bash
-# Unités + e2e backend, puis tests frontend (Vitest)
 npm run test:all
 ```
 
-Ou séparément :
+Ou :
 
 ```bash
-npm test                 # Jest (src/**/*.spec.ts)
-npm run test:e2e         # Supertest (test/app.e2e-spec.ts)
-cd frontend && npm test  # Vitest (src/**/*.test.ts)
+npm test
+npm run test:e2e
+cd frontend && npm test
 ```
 
-Couverture backend : `npm run test:cov`.
+---
 
-## Build production
+## 🏗️ Build production
+
+### Backend
 
 ```bash
 npm run build
 node dist/main
 ```
 
+### Frontend
+
 ```bash
 cd frontend
 npm run build
-npm run preview   # sert le build localement
+npm run preview
 ```
 
-## Structure utile
+---
 
-- `src/main.ts` — bootstrap, CORS
-- `src/health.controller.ts` — `GET /`, `GET /health`
-- `src/translate/` — `POST /translate/image`, OCR, Azure
-- `frontend/src/` — application React
-- `test/app.e2e-spec.ts` — tests HTTP d’intégration (OCR/Azure mockés pour `/translate/image`)
+## ☁️ Déploiement
 
-## Licence
+### Backend
 
-`UNLICENSED` (voir `package.json`).
+* Déployé sur **Azure App Service**
+* Variables d’environnement configurées dans Azure
+
+### Frontend
+
+* Déployé sur **GitHub Pages**
+* CI/CD avec **GitHub Actions**
+
+---
+
+## ⚠️ Notes
+
+* Azure OCR supporte automatiquement plusieurs langues
+* Le tier **Free (F0)** offre ~5000 requêtes/mois
+* La qualité dépend de :
+
+  * la résolution de l’image
+  * le contraste
+  * la lisibilité
+
+---
+
+## 📁 Structure
+
+```
+src/
+  translate/
+    ocr.service.ts
+    translate.service.ts
+    translation.service.ts
+frontend/
+```
+
+---
+
+## 📜 Licence
+
+UNLICENSED
