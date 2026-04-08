@@ -1,22 +1,59 @@
-/** Image → text via Tesseract (English model); trim output before translation. */
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { createWorker } from 'tesseract.js';
+import { ConfigService } from '@nestjs/config';
+import axios from 'axios';
+
+type AzureReadResponse = {
+  readResult?: {
+    blocks?: Array<{
+      lines?: Array<{
+        text?: string;
+      }>;
+    }>;
+  };
+};
 
 @Injectable()
 export class OcrService {
+  constructor(private readonly configService: ConfigService) {}
+
   async extractTextFromImage(file: Express.Multer.File): Promise<string> {
+    const endpoint = this.configService.get<string>('AZURE_VISION_ENDPOINT');
+    const key = this.configService.get<string>('AZURE_VISION_KEY');
+
+    if (!endpoint) {
+      throw new InternalServerErrorException(
+        'AZURE_VISION_ENDPOINT est manquante dans le fichier .env',
+      );
+    }
+
+    if (!key) {
+      throw new InternalServerErrorException(
+        'AZURE_VISION_KEY est manquante dans le fichier .env',
+      );
+    }
+
     try {
-      const worker = await createWorker('eng');
+      const url = `${endpoint.replace(/\/$/, '')}/computervision/imageanalysis:analyze?api-version=2024-02-01&features=read`;
 
-      const {
-        data: { text },
-      } = await worker.recognize(file.buffer);
+      const response = await axios.post<AzureReadResponse>(url, file.buffer, {
+        headers: {
+          'Ocp-Apim-Subscription-Key': key,
+          'Content-Type': file.mimetype || 'application/octet-stream',
+        },
+      });
 
-      await worker.terminate();
+      const blocks = response.data?.readResult?.blocks ?? [];
+      const lines = blocks.flatMap((block) => block.lines ?? []);
+      const text = lines
+        .map((line) => line.text?.trim())
+        .filter((value): value is string => Boolean(value))
+        .join('\n')
+        .trim();
 
-      return text.trim();
-    } catch (error) {
-      console.error('OCR error:', error);
+      return text;
+    } catch (error: any) {
+      console.error('Azure OCR error:', error?.response?.data || error.message);
+
       throw new InternalServerErrorException(
         "Erreur lors de l'extraction du texte depuis l'image.",
       );
