@@ -1,55 +1,145 @@
 import { InternalServerErrorException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
-import { createWorker } from 'tesseract.js';
+import axios from 'axios';
 import { OcrService } from './ocr.service';
 
-jest.mock('tesseract.js');
+jest.mock('axios');
+const mockedAxios = axios as jest.Mocked<typeof axios>;
 
-const mockCreateWorker = createWorker as jest.MockedFunction<typeof createWorker>;
-
-/** Tesseract is mocked; tests assert trimming and error mapping. */
 describe('OcrService', () => {
   let service: OcrService;
-  let recognize: jest.Mock;
-  let terminate: jest.Mock;
+  let configService: { get: jest.Mock };
 
   beforeEach(async () => {
-    recognize = jest.fn();
-    terminate = jest.fn().mockResolvedValue(undefined);
-    mockCreateWorker.mockResolvedValue({
-      recognize,
-      terminate,
-    } as never);
+    configService = {
+      get: jest.fn((key: string) => {
+        switch (key) {
+          case 'AZURE_VISION_ENDPOINT':
+            return 'https://snaptranslate-vision.cognitiveservices.azure.com';
+          case 'AZURE_VISION_KEY':
+            return 'fake-key';
+          default:
+            return undefined;
+        }
+      }),
+    };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [OcrService],
+      providers: [
+        OcrService,
+        {
+          provide: ConfigService,
+          useValue: configService,
+        },
+      ],
     }).compile();
 
     service = module.get<OcrService>(OcrService);
   });
 
   afterEach(() => {
-    mockCreateWorker.mockReset();
+    jest.clearAllMocks();
   });
 
-  it('returns trimmed text and terminates worker', async () => {
-    recognize.mockResolvedValue({ data: { text: '  hello world  \n' } });
+  it('returns extracted text from Azure OCR response', async () => {
+    mockedAxios.post.mockResolvedValue({
+      data: {
+        readResult: {
+          blocks: [
+            {
+              lines: [{ text: 'Bonjour' }, { text: 'le monde' }],
+            },
+          ],
+        },
+      },
+    });
+
+    const file = {
+      buffer: Buffer.from('fake-image'),
+      mimetype: 'image/png',
+    } as Express.Multer.File;
+
+    const text = await service.extractTextFromImage(file);
+
+    expect(text).toBe('Bonjour\nle monde');
+    expect(mockedAxios.post).toHaveBeenCalledWith(
+      'https://snaptranslate-vision.cognitiveservices.azure.com/computervision/imageanalysis:analyze?api-version=2024-02-01&features=read',
+      file.buffer,
+      {
+        headers: {
+          'Ocp-Apim-Subscription-Key': 'fake-key',
+          'Content-Type': 'image/png',
+        },
+      },
+    );
+  });
+
+  it('returns empty string when Azure OCR finds no text', async () => {
+    mockedAxios.post.mockResolvedValue({
+      data: {
+        readResult: {
+          blocks: [],
+        },
+      },
+    });
 
     const text = await service.extractTextFromImage({
       buffer: Buffer.from('fake'),
+      mimetype: 'image/jpeg',
     } as Express.Multer.File);
 
-    expect(text).toBe('hello world');
-    expect(mockCreateWorker).toHaveBeenCalledWith('eng');
-    expect(terminate).toHaveBeenCalled();
+    expect(text).toBe('');
   });
 
-  it('maps recognition errors to InternalServerErrorException', async () => {
-    recognize.mockRejectedValue(new Error('ocr failed'));
+  it('throws if AZURE_VISION_ENDPOINT is missing', async () => {
+    configService.get.mockImplementation((key: string) => {
+      if (key === 'AZURE_VISION_ENDPOINT') return undefined;
+      if (key === 'AZURE_VISION_KEY') return 'fake-key';
+      return undefined;
+    });
 
     await expect(
       service.extractTextFromImage({
-        buffer: Buffer.from('x'),
+        buffer: Buffer.from('fake'),
+        mimetype: 'image/png',
+      } as Express.Multer.File),
+    ).rejects.toThrow(InternalServerErrorException);
+  });
+
+  it('throws if AZURE_VISION_KEY is missing', async () => {
+    configService.get.mockImplementation((key: string) => {
+      if (key === 'AZURE_VISION_ENDPOINT') {
+        return 'https://snaptranslate-vision.cognitiveservices.azure.com';
+      }
+      if (key === 'AZURE_VISION_KEY') return undefined;
+      return undefined;
+    });
+
+    await expect(
+      service.extractTextFromImage({
+        buffer: Buffer.from('fake'),
+        mimetype: 'image/png',
+      } as Express.Multer.File),
+    ).rejects.toThrow(InternalServerErrorException);
+  });
+
+  it('maps Azure OCR errors to InternalServerErrorException', async () => {
+    mockedAxios.post.mockRejectedValue({
+      response: {
+        data: {
+          error: {
+            code: '500',
+            message: 'Azure OCR failed',
+          },
+        },
+      },
+    });
+
+    await expect(
+      service.extractTextFromImage({
+        buffer: Buffer.from('fake'),
+        mimetype: 'image/png',
       } as Express.Multer.File),
     ).rejects.toThrow(InternalServerErrorException);
   });
